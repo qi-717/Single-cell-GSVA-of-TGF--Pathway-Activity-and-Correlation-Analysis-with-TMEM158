@@ -1,0 +1,48 @@
+# 加载包
+library(RColorBrewer)
+library(stringr)
+library(dplyr)
+library(ggplot2)
+library(clusterProfiler)
+library(msigdbr)
+library(enrichplot)
+library(DOSE)
+library(forcats)  # 
+
+## 
+gene_exp_with_symbol <- read.csv("TCGA-SARC.csv")
+
+# 准备GSEA分析
+# 创建排序的基因列表（按log2FC）
+gene_list <- gene_exp_with_symbol$log2FoldChange
+names(gene_list) <- gene_exp_with_symbol$X
+head(gene_list)
+gene_list <- sort(gene_list, decreasing = TRUE)  # 
+head(gene_list)
+is.na(names(gene_list))
+# 获取Hallmark基因集（使用基因Symbol）
+hallmark_gene_sets <- msigdbr::msigdbr(species = "Homo sapiens", category = "H")
+hallmark_gene_sets<- read.gmt("Human.gmt")
+hallmark_gene_sets[, 1] <- (\(x) sub("^(.)","\\U\\1",
+                     tolower(gsub("_"," ", sub("^REACTOME_","", x))),
+                     perl=TRUE))(hallmark_gene_sets[, 1])
+# 转换为clusterProfiler需要的格式
+hallmark_list <- split(hallmark_gene_sets$gene, hallmark_gene_sets$term)
+
+# 执行GSEA分析（直接使用基因Symbol）
+gsea_result <- GSEA(
+  geneList = gene_list,
+  exponent = 1,
+  minGSSize = 10,
+  maxGSSize = 800,
+  pvalueCutoff = 1,
+  pAdjustMethod = "BH",
+  TERM2GENE = data.frame(
+    term = hallmark_gene_sets$term,
+    gene = hallmark_gene_sets$gene
+  ),
+  verbose = FALSE,
+  seed = F
+)
+
+
