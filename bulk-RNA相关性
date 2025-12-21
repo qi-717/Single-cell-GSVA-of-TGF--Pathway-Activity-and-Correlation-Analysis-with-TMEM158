@@ -1,0 +1,62 @@
+library(GSVA)
+library(GSEABase)
+library(data.table)
+library(stringr)
+source('corplot.R')
+source('bnplot.R')
+
+Lactate_Metabolism_gs <- "TMEM158"
+Lactate_Metabolism_list <- list(Lactate_Metabolism = Lactate_Metabolism_gs)
+load('bulkExpMatrix.Rdata')
+
+gsva_params <- gsvaParam(
+  exprData = as.matrix(bulkExpMatrix),
+  geneSets = Lactate_Metabolism_list,
+  kcdf     = "Gaussian",   
+  maxDiff  = FALSE        
+)
+
+
+score <- gsva(gsva_params, verbose = FALSE)
+save(score,file='TMEM158.Rdata')
+
+gmt <- getGmt('h.all.v7.4.symbols.gmt')
+
+gsva_params <- gsvaParam(
+  exprData = as.matrix(bulkExpMatrix),
+  geneSets = gmt,
+  kcdf     = "Gaussian",   
+  maxDiff  = FALSE         
+)
+
+gsvaH <- gsva(gsva_params, verbose = FALSE)
+save(gsvaH,file='gsvaH.Rdata')
+gsvaH <- gsva(bulkExpMatrix,gmt,method='gsva',parallel.sz=30)
+
+
+res <- cor_pathway(score, gsvaH, meta)
+coef <- res$coef
+p    <- res$pValue
+
+mean_cor <- apply(coef, 1, mean, na.rm = TRUE)  # 每个 pathway 对所有癌种的平均相关性
+
+# 取绝对值并排序
+top10 <- names(sort(abs(mean_cor), decreasing = TRUE))[1:10]
+
+top10
+
+
+
+
+Fig <- bnplot(
+  coef[top10, ],
+  p[top10, ],
+  mode = 1,
+  size = c(1, 6),
+  limit = 1
+)
+Fig 
+
+
+
+
